@@ -109,7 +109,7 @@ QtObject {
     readonly property bool canTogglePlaying: true
     readonly property bool canGoNext: true
     readonly property bool canGoPrevious: true
-    readonly property bool canSeek: root.length > 0
+    readonly property bool canSeek: true
     readonly property bool canQuit: root.bundleId.length > 0
     readonly property bool canRaise: root.bundleId.length > 0
 
@@ -147,6 +147,10 @@ QtObject {
         root.__seekTo(root.position + offset);
     }
 
+    function seekTo(seconds: real): void {
+    root.__seekTo(seconds);
+}
+
     function raise(): void {
         if (root.bundleId.length > 0)
             root.__ctl.exec(["open", "-b", root.bundleId]);
@@ -182,17 +186,22 @@ QtObject {
     property real __lastPos: 0
 
     // Advance `position` by interpolating from the last MediaRemote stamp.
-    function __tick(): void {
-        if (!root.isPlaying || root.length <= 0)
-            return;
-        const next = root.__baseElapsed + (Date.now() - root.__baseTime) / 1000 * root.rate;
-        root.__setPosition(Math.min(next, root.length));
-    }
+function __tick(): void {
+    if (!root.isPlaying)
+        return;
+
+    const next = root.__baseElapsed
+        + (Date.now() - root.__baseTime) / 1000 * root.rate;
+
+    root.__setPosition(
+        root.length > 0 ? Math.min(next, root.length) : next
+    );
+}
 
     property Timer __ticker: Timer {
         interval: 1000
         repeat: true
-        running: root.isPlaying && root.length > 0
+        running: root.isPlaying
         onTriggered: root.__tick()
     }
 

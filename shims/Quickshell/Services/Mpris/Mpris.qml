@@ -222,20 +222,30 @@ Singleton {
         // event), not as of this frame, so a frame that arrives late -- or a
         // startup `get` against a session that has been playing for minutes --
         // is rebased to now before it becomes the interpolation origin.
-        let elapsed = p.elapsedTime ?? 0;
-        const stamp = typeof p.timestamp === "string" ? Date.parse(p.timestamp) : NaN;
-        if (playing && !isNaN(stamp))
-            elapsed += Math.max(0, (Date.now() - stamp) / 1000) * player.rate;
-        if (player.length > 0)
-            elapsed = Math.min(elapsed, player.length);
-        player.__rebase(elapsed);
-        player.__setPosition(elapsed);
-        player.__setState(playing ? MprisPlaybackState.Playing : MprisPlaybackState.Paused);
+        const hasElapsed = typeof p.elapsedTime === "number";
 
-        if (changed) {
-            player.postTrackChanged();
-            root.__fetchArtwork();
-        }
+if (typeof p.duration === "number")
+    player.length = p.duration;
+
+if (hasElapsed) {
+    let elapsed = p.elapsedTime;
+    const stamp = typeof p.timestamp === "string"
+        ? Date.parse(p.timestamp)
+        : NaN;
+
+    if (playing && !isNaN(stamp))
+        elapsed += Math.max(0, (Date.now() - stamp) / 1000) * player.rate;
+
+    if (player.length > 0)
+        elapsed = Math.min(elapsed, player.length);
+
+    player.__rebase(elapsed);
+    player.__setPosition(elapsed);
+} else {
+    player.__setState(playing
+        ? MprisPlaybackState.Playing
+        : MprisPlaybackState.Paused);
+}
     }
 
     // ---- artwork ---------------------------------------------------------

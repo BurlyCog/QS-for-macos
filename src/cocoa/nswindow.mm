@@ -128,7 +128,7 @@ CGWindowLevel levelFor(PanelLayer layer) {
 	switch (layer) {
 	case PanelLayer::Desktop: return CGWindowLevelForKey(kCGDesktopWindowLevelKey);
 	case PanelLayer::Bottom: return CGWindowLevelForKey(kCGDesktopIconWindowLevelKey);
-	case PanelLayer::Top: return 26; // Above MenuBarAgent (25) on macOS 27 so it renders and receives clicks on top of the menu bar
+	case PanelLayer::Top: return 24; // Below MenuBarAgent (25), above normal application windows
 	case PanelLayer::Overlay: return CGShieldingWindowLevel() + 1;
 	}
 
