@@ -104,7 +104,10 @@ case "${1:-}" in
             die "LaunchAgent uses the legacy foreground layout. Rerun ./install.sh to update it before switching."
         fi
 
-        "$BIN_DIR/qs-quit"
+        # Stop only the LaunchAgent-managed shell. qs-quit intentionally also
+        # kills manually launched instances, which a configuration switch must
+        # not do. launchd owns the supervised process because qs-start execs it.
+        launchctl bootout "$GUI/$LABEL" >/dev/null 2>&1 || true
         /usr/libexec/PlistBuddy -c "Set :ProgramArguments:$config_index $name" "$PLIST"
         /usr/libexec/PlistBuddy -c "Set :EnvironmentVariables:QS_CONFIG $name" "$PLIST"
         plutil -lint "$PLIST" >/dev/null
