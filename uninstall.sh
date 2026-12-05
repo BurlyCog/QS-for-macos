@@ -35,7 +35,7 @@ pkill -TERM -f "$ROOT/Quickshell.app/Contents/Resources/tools/qs-privacy-bridge"
 
 restore_path "$PLIST" plist
 restore_path "$LEGACY_PLIST" legacy-plist
-for command in qs qs-start qs-quit qs-dev; do
+for command in qs qs-start qs-quit qs-dev qs-dots; do
     restore_path "$BIN_DIR/$command" "wrapper-$command"
 done
 

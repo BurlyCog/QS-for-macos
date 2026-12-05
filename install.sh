@@ -56,7 +56,7 @@ rollback() {
         launchctl bootout "gui/$UID_NUM" "$PLIST" >/dev/null 2>&1 || true
         restore_path "$PLIST" plist
         restore_path "$LEGACY_PLIST" legacy-plist
-        for command in qs qs-start qs-quit qs-dev; do
+        for command in qs qs-start qs-quit qs-dev qs-dots; do
             restore_path "$BIN_DIR/$command" "wrapper-$command"
         done
     fi
@@ -68,7 +68,7 @@ printf '%s\n' "$ROOT" > "$STATE_DIR/repository-root"
 if (( FIRST_INSTALL )); then
     backup_path "$PLIST" plist
     backup_path "$LEGACY_PLIST" legacy-plist
-    for command in qs qs-start qs-quit qs-dev; do
+    for command in qs qs-start qs-quit qs-dev qs-dots; do
         backup_path "$BIN_DIR/$command" "wrapper-$command"
     done
 fi
@@ -82,7 +82,7 @@ say "Building and signing Quickshell"
 "$ROOT/bin/qs" qs-build
 
 say "Installing command wrappers"
-for command in qs qs-start qs-quit qs-dev; do
+for command in qs qs-start qs-quit qs-dev qs-dots; do
     cat > "$BIN_DIR/$command" <<EOF
 #!/bin/bash
 exec "$ROOT/bin/$command" "\$@"
@@ -99,7 +99,7 @@ cat > "$PLIST" <<EOF
 <plist version="1.0"><dict>
   <key>Label</key><string>$LABEL</string>
   <key>ProgramArguments</key><array>
-    <string>$BIN_DIR/qs-start</string><string>-c</string><string>$CONFIG</string>
+    <string>$BIN_DIR/qs-start</string><string>--foreground</string><string>-c</string><string>$CONFIG</string>
   </array>
   <key>EnvironmentVariables</key><dict>
     <key>HOME</key><string>$HOME</string>
@@ -132,12 +132,15 @@ cat <<EOF
 
 Installed Quickshell from: $ROOT
 Application bundle:        $ROOT/Quickshell.app
-Automatic startup:         $LABEL (qs-start -c $CONFIG)
+Automatic startup:         $LABEL (qs-start --foreground -c $CONFIG)
 
 Run:       qs -c $CONFIG
-Restart:   qs-quit && qs-start -c $CONFIG
+Start:     qs-start -c $CONFIG       (detached; logs to ~/Library/Logs/quickshell.log)
+Debug:     qs-start --debug -c $CONFIG (foreground log stream)
+Switch:    qs-dots list && qs-dots switch <name>
+Quit:      qs-quit
 Develop:   qs-dev
 Uninstall: $ROOT/uninstall.sh
 
-To select another configuration, rerun with QS_CONFIG=<name> ./install.sh.
+To select another login configuration, rerun with QS_CONFIG=<name> ./install.sh.
 EOF

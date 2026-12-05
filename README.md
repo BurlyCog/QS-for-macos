@@ -2,19 +2,19 @@
 
 ## Overview
 
-This repository builds and installs the macOS Quickshell runtime. It owns the application bundle, command wrappers, code signing, and login startup. It does not include a desktop configuration: Folio is supplied separately by the dotfiles repository.
+This repository builds and installs the macOS Quickshell runtime. It owns the application bundle, command wrappers, code signing, and login startup. It does not include desktop configurations: Folio and other dots are supplied separately.
 
 ## Architecture
 
 `Quickshell.app` is installed beside this source checkout rather than copied to `~/Applications`. The bundle, its tools, and the source scripts resolve paths relative to the checkout, which keeps the upstream build model intact. Moving the checkout requires rerunning `./install.sh` so generated wrappers and the LaunchAgent receive the new absolute path.
 
-`org.seg6.quickshell` is the only LaunchAgent installed by this repository. It runs `qs-start -c folio` by default. `qs-start` prepares desktop integration, starts the notification and privacy bridges, and then launches Quickshell.
+`org.seg6.quickshell` is the only LaunchAgent installed by this repository. It runs `qs-start --foreground` with the selected configuration. `qs-start` prepares desktop integration, starts the notification and privacy bridges, and then launches Quickshell.
 
 ## Requirements
 
 - macOS
 - [Homebrew](https://brew.sh/)
-- a Quickshell configuration under `~/.config/quickshell/`; for example, `~/.config/quickshell/folio` supplied by the Folio dotfiles repository
+- One or more Quickshell configurations under `~/.config/quickshell/<name>/shell.qml`; for example, `~/.config/quickshell/folio/shell.qml` supplied by the dotfiles repository
 
 ## Installation
 
@@ -22,32 +22,35 @@ This repository builds and installs the macOS Quickshell runtime. It owns the ap
 QS_CONFIG=folio ./install.sh
 ```
 
-The installer installs the required Homebrew formulae, builds Quickshell, assembles and signs `Quickshell.app`, installs `qs`, `qs-start`, `qs-quit`, and `qs-dev` under `~/.local/bin`, and installs the login agent. It starts the agent immediately when the selected configuration already exists. It backs up any files at those generated paths so `uninstall.sh` can restore them.
+The installer installs the required Homebrew formulae, builds Quickshell, assembles and signs `Quickshell.app`, installs `qs`, `qs-start`, `qs-quit`, `qs-dev`, and `qs-dots` under `~/.local/bin`, and installs the login agent. It starts the agent immediately when the selected configuration already exists. It backs up any files at those generated paths so `uninstall.sh` can restore them.
 
 Ensure `~/.local/bin` is on your `PATH`.
 
-## Configuration
+## Configuration discovery and switching
 
-This project does not install or edit Folio. After installing Folio, run it by name:
-
-```sh
-qs -c folio
-```
-
-Choose a different default startup configuration without editing a plist:
+Quickshell configurations are discovered as direct child directories of `~/.config/quickshell` containing a `shell.qml` entry point. Discovery is read-only: finding a configuration never enables it.
 
 ```sh
-QS_CONFIG=my-config ./install.sh
+qs-dots list
+qs-dots current
+qs-dots switch nord
 ```
+
+Switching validates the target, stops the current managed session, updates the existing LaunchAgent's selected configuration, and starts the new one. Only the configuration selected in the LaunchAgent is managed by this workflow; do not use this command to manage unrelated manually launched Quickshell instances.
+
+The manager does not install dotfiles or modify configuration contents. Use the dotfiles repository to install or remove configurations.
 
 ## Running Quickshell
 
 ```sh
-qs -c folio          # launch a configuration
-qs-start -c folio    # prepare the desktop session, then launch it
-qs-quit              # stop the shell and unload its KeepAlive service
-qs-dev               # rebuild and restart during runtime development
+qs -c folio                    # launch a configuration directly
+qs-start -c folio              # start detached; terminal remains usable
+qs-start --debug -c folio      # run in foreground and stream logs here
+qs-quit                        # stop the shell and unload its KeepAlive service
+qs-dev                         # rebuild and restart during runtime development
 ```
+
+Detached `qs-start` output is written to `~/Library/Logs/quickshell.log` by default. Override the destination with `QS_LOG_FILE=/path/to/file`. The LaunchAgent uses the internal `--foreground` mode so launchd supervises the shell process and can restart it if it exits unexpectedly.
 
 A configuration-only QML edit needs a shell restart; it does not need `qs-dev`.
 

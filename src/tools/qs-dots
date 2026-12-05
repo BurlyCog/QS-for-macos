@@ -1,0 +1,126 @@
+#!/bin/bash
+# Discover and switch mutually exclusive Quickshell configurations.
+#
+#   qs-dots list
+#   qs-dots current
+#   qs-dots switch <name>
+#
+# A configuration is a direct child of ~/.config/quickshell containing
+# shell.qml. Switching updates the existing LaunchAgent and restarts only the
+# managed Quickshell session; it does not install or modify dotfiles.
+
+set -euo pipefail
+
+CONFIG_ROOT="$HOME/.config/quickshell"
+STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/quickshell-macos-runtime"
+PLIST="$HOME/Library/LaunchAgents/org.seg6.quickshell.plist"
+LABEL="org.seg6.quickshell"
+BIN_DIR="$HOME/.local/bin"
+GUI="gui/$(id -u)"
+
+die() { printf 'qs-dots: %s\n' "$*" >&2; exit 1; }
+
+usage() {
+    cat <<'EOF'
+Usage:
+  qs-dots list             List discovered configurations
+  qs-dots current          Show the selected configuration
+  qs-dots switch <name>   Stop the current shell and activate <name>
+
+A configuration is discovered when ~/.config/quickshell/<name>/shell.qml exists.
+EOF
+}
+
+discover() {
+    [[ -d "$CONFIG_ROOT" ]] || return 0
+    find "$CONFIG_ROOT" -mindepth 2 -maxdepth 2 -type f -name shell.qml -print 2>/dev/null |
+        while IFS= read -r entry; do basename "$(dirname "$entry")"; done |
+        LC_ALL=C sort -u
+}
+
+current_config() {
+    if [[ -s "$STATE_DIR/config" ]]; then
+        cat "$STATE_DIR/config"
+        return
+    fi
+    if [[ -f "$PLIST" ]]; then
+        local index
+        if /usr/libexec/PlistBuddy -c 'Print :ProgramArguments:1' "$PLIST" 2>/dev/null | grep -qx -- '--foreground'; then
+            index=3
+        else
+            index=2
+        fi
+        /usr/libexec/PlistBuddy -c "Print :ProgramArguments:$index" "$PLIST" 2>/dev/null || true
+    fi
+}
+
+case "${1:-}" in
+    -h|--help|"") usage; exit 0 ;;
+    list)
+        active="$(current_config)"
+        configs="$(discover)"
+        if [[ -z "$configs" ]]; then
+            echo "No configurations found under $CONFIG_ROOT"
+            exit 0
+        fi
+        while IFS= read -r name; do
+            [[ -n "$name" ]] || continue
+            if [[ "$name" == "$active" ]]; then
+                printf '  * %s (active)\n' "$name"
+            else
+                printf '    %s\n' "$name"
+            fi
+        done <<< "$configs"
+        ;;
+    current)
+        active="$(current_config)"
+        [[ -n "$active" ]] && printf '%s\n' "$active" || echo "No configuration selected"
+        ;;
+    switch)
+        [[ $# -eq 2 ]] || die "usage: qs-dots switch <name>"
+        name="$2"
+        [[ "$name" =~ ^[A-Za-z0-9._-]+$ ]] || die "invalid configuration name: $name"
+        [[ -f "$CONFIG_ROOT/$name/shell.qml" ]] || die "configuration '$name' was not found (expected $CONFIG_ROOT/$name/shell.qml)"
+        [[ -f "$PLIST" ]] || die "Quickshell LaunchAgent not found; run this repository's ./install.sh first"
+        [[ -x "$BIN_DIR/qs-quit" ]] || die "qs-quit is missing from $BIN_DIR; rerun ./install.sh"
+
+        active="$(current_config)"
+        if [[ "$active" == "$name" ]]; then
+            echo "$name is already selected."
+            exit 0
+        fi
+
+        # Keep a copy so a failed bootstrap can restore the previous startup
+        # choice instead of leaving the login agent pointing at a broken config.
+        backup="$(mktemp "${TMPDIR:-/tmp}/qs-dots.XXXXXX")"
+        cp "$PLIST" "$backup"
+        cleanup() { rm -f "$backup"; }
+        trap cleanup EXIT
+
+        if /usr/libexec/PlistBuddy -c 'Print :ProgramArguments:1' "$PLIST" 2>/dev/null | grep -qx -- '--foreground'; then
+            config_index=3
+        else
+            config_index=2
+            die "LaunchAgent uses the legacy foreground layout. Rerun ./install.sh to update it before switching."
+        fi
+
+        "$BIN_DIR/qs-quit"
+        /usr/libexec/PlistBuddy -c "Set :ProgramArguments:$config_index $name" "$PLIST"
+        /usr/libexec/PlistBuddy -c "Set :EnvironmentVariables:QS_CONFIG $name" "$PLIST"
+        plutil -lint "$PLIST" >/dev/null
+
+        if ! launchctl bootstrap "$GUI" "$PLIST" || ! launchctl kickstart -k "$GUI/$LABEL"; then
+            cp "$backup" "$PLIST"
+            launchctl bootstrap "$GUI" "$PLIST" >/dev/null 2>&1 || true
+            launchctl kickstart -k "$GUI/$LABEL" >/dev/null 2>&1 || true
+            die "could not start '$name'; restored the previous LaunchAgent configuration"
+        fi
+
+        mkdir -p "$STATE_DIR"
+        printf '%s\n' "$name" > "$STATE_DIR/config"
+        printf "Switched Quickshell configuration: %s -> %s\n" "${active:-none}" "$name"
+        ;;
+    *)
+        die "unknown command '$1' (try: qs-dots --help)"
+        ;;
+esac
