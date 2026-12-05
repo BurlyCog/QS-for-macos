@@ -1,5 +1,5 @@
 #!/bin/bash
-# Stops the bar for real. `Qt.quit()` alone isn't enough: org.quickshell.bar's
+# Stops the shell for real. `Qt.quit()` alone isn't enough: org.seg6.quickshell's
 # KeepAlive relaunches a dead job within a couple of seconds, so quitting from
 # inside the shell just makes it flash and come back. bootout unloads the job
 # itself, so nothing brings it back until qs-open runs (or the next login).
@@ -8,7 +8,7 @@
 # bootout on a label that isn't loaded just fails silently, so this still
 # quits those.
 set -uo pipefail
-launchctl bootout "gui/$(id -u)/org.quickshell.bar" >/dev/null 2>&1
+launchctl bootout "gui/$(id -u)/org.seg6.quickshell" >/dev/null 2>&1
 pkill -x quickshell 2>/dev/null
 
 # The bar reserves its strip via yabairc's `external_bar all:40:0`, not

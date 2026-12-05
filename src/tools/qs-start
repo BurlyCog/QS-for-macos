@@ -1,7 +1,7 @@
 #!/bin/bash
-# Bring up the desktop shell. launchd runs this at login (org.quickshell.bar).
+# Bring up the desktop shell. launchd runs this at login (org.seg6.quickshell).
 #
-#   qs-start              the default config
+#   qs-start              $QS_CONFIG, or folio when it is unset
 #   qs-start -c mine      another one
 #
 # Everything about *running* quickshell -- env, config resolution, the bundle
@@ -19,6 +19,12 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # The checkout: two levels up from src/tools, four from inside the bundle.
 ROOT="${HERE%/Quickshell.app/Contents/Resources/tools}"; ROOT="${ROOT%/src/tools}"
 QS="$ROOT/Quickshell.app/Contents/MacOS/quickshell"
+
+# Keep the startup choice outside the runtime. The LaunchAgent sets QS_CONFIG,
+# while direct invocations can still explicitly pass `-c name`.
+if (( $# == 0 )); then
+    set -- -c "${QS_CONFIG:-folio}"
+fi
 
 # yabai reserves space for whichever bar is running. Getting this in before the
 # shell comes up stops the desktop -- and the icons sitting on it -- showing
