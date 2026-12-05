@@ -254,12 +254,15 @@ void applyConfig(WId view, const PanelConfig& config) {
 	auto level = levelFor(config.layer);
 	if (window.level != level) window.level = level;
 
-	// Sticky across spaces, unmoved by Mission Control, skipped by cmd-tab, and
-	// allowed over other applications' full screen spaces.
+	// Keep shell panels present across Spaces and out of the app switcher.
+	// Only foreground panels may accompany full-screen applications. Desktop
+	// surfaces and below-window rails must remain behind them.
 	auto behavior = NSWindowCollectionBehaviorCanJoinAllSpaces
 	              | NSWindowCollectionBehaviorStationary
-	              | NSWindowCollectionBehaviorIgnoresCycle
-	              | NSWindowCollectionBehaviorFullScreenAuxiliary;
+	              | NSWindowCollectionBehaviorIgnoresCycle;
+	if (config.layer == PanelLayer::Top || config.layer == PanelLayer::Overlay) {
+		behavior |= NSWindowCollectionBehaviorFullScreenAuxiliary;
+	}
 	if (window.collectionBehavior != behavior) window.collectionBehavior = behavior;
 
 	window.opaque = NO;
