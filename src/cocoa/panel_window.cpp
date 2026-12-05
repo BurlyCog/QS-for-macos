@@ -347,6 +347,17 @@ void CocoaPanelWindow::updatePointerInside(const QPoint& rawPointer) {
 	    occluded
 	);
 
+	if (layer == PanelLayer::Desktop &&
+    this->window->geometry().contains(rawPointer)) {
+    qInfo(
+        "cocoa: Page pointer=(%d,%d) occluded=%d mask=%d inside=%d",
+        rawPointer.x(),
+        rawPointer.y(),
+        occluded,
+        this->mHasMask,
+        inside
+    );
+}
 	// The native input switch follows the mask, not the window: with a mask
 	// set, the panel takes input only while the pointer is in it, so a click
 	// anywhere else on the panel lands on what is underneath. Without one the

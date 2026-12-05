@@ -126,7 +126,7 @@ NSWindow* windowFor(WId view) { return [viewFor(view) window]; }
 
 CGWindowLevel levelFor(PanelLayer layer) {
 	switch (layer) {
-	case PanelLayer::Desktop: return CGWindowLevelForKey(kCGDesktopWindowLevelKey);
+	case PanelLayer::Desktop: return 7;
 	case PanelLayer::Bottom: return CGWindowLevelForKey(kCGDesktopIconWindowLevelKey);
 	case PanelLayer::Top: return 24; // Below MenuBarAgent (25), above normal application windows
 	case PanelLayer::Overlay: return CGShieldingWindowLevel() + 1;
@@ -917,9 +917,18 @@ bool isDesktopOccludedAt(QPoint pointer) {
 		if (bounds.size.width <= 2 || bounds.size.height <= 2) continue;
 
 		if (CGRectContainsPoint(bounds, pt)) {
+			qInfo(
+				"cocoa: OCCLUDER pid=%d layer=%d bounds=(%.0f,%.0f %.0fx%.0f)",
+				pid,
+				layer,
+				bounds.origin.x,
+				bounds.origin.y,
+				bounds.size.width,
+				bounds.size.height
+			);
 			occluded = true;
 			break;
-		}
+}
 	}
 
 	CFRelease(list);
